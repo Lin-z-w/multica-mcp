@@ -103,6 +103,10 @@ import {
   multicaWorkspaceMembersSchema,
 } from "./tools/multica-workspace-members.js";
 import {
+  multicaOverview,
+  multicaOverviewSchema,
+} from "./tools/multica-overview.js";
+import {
   multicaRuntimeList,
   multicaRuntimeListSchema,
 } from "./tools/multica-runtime-list.js";
@@ -225,15 +229,22 @@ async function main() {
   );
 
   server.tool(
+    "multica_overview",
+    "Get a one-shot workspace overview: all projects, available agents, and active issues (excluding done/cancelled by default, up to 100). Prefer this first when summarizing or organizing tasks so only one tool call is needed.",
+    multicaOverviewSchema.shape,
+    wrap("multica_overview", async (input) => multicaOverview(input)),
+  );
+
+  server.tool(
     "multica_list_issues",
-    "List issues with optional filters and pagination. Returns a summarized view suitable for scanning. Use multica_get_issue for full details including comments.",
+    "List issues with optional filters and pagination (default limit 100). Returns a summarized view suitable for scanning. Use multica_get_issue for full details including comments and run messages.",
     multicaListIssuesSchema.shape,
     wrap("multica_list_issues", async (input) => multicaListIssues(input)),
   );
 
   server.tool(
     "multica_get_issue",
-    "Get full details of one issue including description, all comments, and agent task state. Accepts UUID or short identifier like 'ABC-12'. Set include_comments=false to skip comments on heavily-commented issues.",
+    "Get full details of one issue including description, comments, latest agent task state, and latest run messages in one call. Accepts UUID or short identifier like 'ABC-12'.",
     multicaGetIssueSchema.shape,
     wrap("multica_get_issue", async (input) => multicaGetIssue(input)),
   );

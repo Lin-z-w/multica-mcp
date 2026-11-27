@@ -1,4 +1,9 @@
 import { spawn } from "node:child_process";
+import {
+  buildBridgeEnv,
+  ensureTlsBridge,
+  isTlsCertificateError,
+} from "./tls-bridge.js";
 
 export type MulticaCliErrorCode =
   | "not_found"
@@ -20,14 +25,17 @@ export class MulticaCliError extends Error {
 
 type ExecResult = { stdout: string; stderr: string; code: number };
 
-async function exec(
+let activeBridgeUrl: string | undefined;
+
+async function execOnce(
   args: string[],
+  env: NodeJS.ProcessEnv,
   opts: { stdin?: string; timeoutMs?: number } = {},
 ): Promise<ExecResult> {
   const timeoutMs = opts.timeoutMs ?? 30_000;
   return new Promise((resolve, reject) => {
     const child = spawn("multica", args, {
-      env: process.env,
+      env,
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
@@ -63,6 +71,26 @@ async function exec(
       child.stdin.end();
     }
   });
+}
+
+async function exec(
+  args: string[],
+  opts: { stdin?: string; timeoutMs?: number } = {},
+): Promise<ExecResult> {
+  const usedBridge = Boolean(activeBridgeUrl);
+  const initialEnv = activeBridgeUrl
+    ? buildBridgeEnv(activeBridgeUrl)
+    : process.env;
+  const result = await execOnce(args, initialEnv, opts);
+  if (
+    !usedBridge &&
+    result.code !== 0 &&
+    isTlsCertificateError(result.stderr, result.stdout)
+  ) {
+    activeBridgeUrl = await ensureTlsBridge();
+    return execOnce(args, buildBridgeEnv(activeBridgeUrl), opts);
+  }
+  return result;
 }
 
 function diagnoseError(result: ExecResult): MulticaCliError {

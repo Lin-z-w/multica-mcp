@@ -59,11 +59,11 @@ type ListIssuesResult = ListResult<IssueSummary> & {
 export async function multicaListIssues(
   input: MulticaListIssuesInput,
 ): Promise<ListIssuesResult> {
-  const limit = input.limit ?? 20;
+  const limit = input.limit ?? 100;
   const offset = input.offset ?? 0;
   const args = [
     "issue", "list",
-    "--limit", String(Math.min(limit * 3, 300)),
+    "--limit", String(Math.min(limit * 3, 100)),
     "--offset", String(offset),
   ];
 
